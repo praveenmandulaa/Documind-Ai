@@ -1,0 +1,1 @@
+DocuMind AI is a document question answering application. The sample project uses PostgreSQL with pgvector and local embeddings. The sample support contact is support@example.test.

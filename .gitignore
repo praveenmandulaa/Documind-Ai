@@ -1,0 +1,94 @@
+@'
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node.js
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Local data
+uploads/
+storage/
+models/
+data/
+*.db
+*.sqlite3
+*.log
+
+# Backups
+*.bak
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+'@ | Add-Content .gitignore -Encoding ascii
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Frontend
+node_modules/
+dist/
+coverage/
+npm-debug.log*
+
+# Local storage
+uploads/
+storage/
+data/
+models/
+*.db
+*.sqlite3
+*.log
+
+# Backup and temporary files
+*.bak
+*.tmp
+
+# Local diagnostics
+gemini_check.py
+test_providers.py
+
+# IDE and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+
+.gitignore copy
