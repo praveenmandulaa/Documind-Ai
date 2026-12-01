@@ -1,6 +1,6 @@
 import os, json, httpx
 from urllib.parse import quote
-DEFAULTS={'ollama':os.getenv('OLLAMA_MODEL','qwen2.5:0.5b'),'gemini':os.getenv('GEMINI_MODEL','gemini-3.8-flash'),'openai':os.getenv('OPENAI_MODEL','gpt-4o-mini')}
+DEFAULTS={'ollama':os.getenv('OLLAMA_MODEL','qwen2.5:0.5b'),'gemini':os.getenv('GEMINI_MODEL','gemini-3.1-flash-lite'),'openai':os.getenv('OPENAI_MODEL','gpt-4o-mini')}
 def stream(provider, model, prompt):
     headers={}; usage={}
     if provider == 'ollama':
