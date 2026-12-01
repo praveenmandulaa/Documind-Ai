@@ -17,7 +17,7 @@ services:
       DATABASE_URL: postgresql://documind:${DB_PASSWORD:-localdev}@db/documind
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       OLLAMA_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
