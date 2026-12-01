@@ -13,7 +13,7 @@ from app.services.providers import stream, DEFAULTS
 router=APIRouter()
 class Chat(Question):
     conversation_id:int|None=None
-    mode:Literal["auto","rag","summary","comparison","tool"]="auto"
+    mode:Literal["auto","rag","summary","comparison","tool","agent"]="auto"
     model_name:str|None=Field(default=None,max_length=150)
 def query(sql,**params):
     with engine().begin() as c:
@@ -45,14 +45,14 @@ def chat(q:Chat,uid:int=Depends(user)):
         def event(kind,value): return json.dumps({'type':kind,'data':value})+'\n'
         started=time.monotonic(); answer=''; usage={}
         try:
-            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider))
+            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen))
             sources=state['sources']; metrics=state['metrics']; metrics['retrieval_ms']=int((time.monotonic()-started)*1000)
             generation_started=time.monotonic()
             yield event('sources',sources)
             yield event('workflow',metrics)
             if 'direct' in state:
                 answer=state['direct']; yield event('token',answer)
-            elif sources:
+            elif sources or state.get("agent_evidence"):
                 with closing(provider_chain(q.provider,chosen).stream(state['prompt'])) as upstream:
                     for kind,value in upstream:
                         if kind=='token': answer+=value; yield event(kind,value)

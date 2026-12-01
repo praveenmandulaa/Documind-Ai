@@ -21,10 +21,8 @@ def stream(provider, model, prompt):
                 time.sleep(2 ** (attempt + 1) + random.uniform(0, .25))
                 continue
             raise ProviderError(error_message(status)) from None
-        except httpx.TimeoutException:
-            raise ProviderError('Provider timed out. Try a shorter question or another provider.') from None
-        except httpx.RequestError:
-            raise ProviderError('Provider connection interrupted. Try again.') from None
+        except httpx.TimeoutException as exc:
+            raise ProviderError(f'Provider timed out: {type(exc).__name__}') from exc
 
 def _stream(provider, model, prompt):
     headers={}; usage={}; finish_reason=None
@@ -35,7 +33,12 @@ def _stream(provider, model, prompt):
     elif provider=='gemini':
         url='https://generativelanguage.googleapis.com/v1beta/models/'+quote(model,safe='')+':streamGenerateContent?alt=sse'; headers={'x-goog-api-key':os.environ['GEMINI_API_KEY']}; body={'contents':[{'parts':[{'text':prompt}]}]}
     else: raise ValueError('Unknown provider')
-    with httpx.Client(timeout=httpx.Timeout(90, connect=10)) as h, h.stream('POST',url,json=body,headers=headers) as response:
+    with httpx.Client(timeout=httpx.Timeout(
+    connect=20.0,
+    read=120.0,
+    write=30.0,
+    pool=30.0
+)) as h, h.stream('POST',url,json=body,headers=headers) as response:
         response.raise_for_status()
         for line in response.iter_lines():
             if provider!='ollama':
