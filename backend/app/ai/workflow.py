@@ -60,11 +60,15 @@ def retrieve(s):
     return {'sources':sources,'metrics':{'mode':s['mode'],'vector':len(vector),'keyword':len(keyword),'retrieved':len(sources),'reranker':'reciprocal rank fusion'}}
 
 def tool(s):
-    rows=query('SELECT id,name FROM documents WHERE owner=:u ORDER BY id LIMIT 100',u=s['uid'])
-    count=query('SELECT count(*) AS n FROM documents WHERE owner=:u',u=s['uid'])[0]['n']
-    answer=f'You have {count} uploaded document(s).'
-    if 'list' in s['question'].lower(): answer+='\n'+'\n'.join('- '+r['name'] for r in rows)
-    return {'direct':answer,'sources':[],'metrics':{'mode':'tool','tool':'owned_document_inventory'}}
+    import asyncio
+    from app.mcp_tools.client import request
+    name='list_documents' if 'list' in s['question'].lower() else 'count_documents'
+    call=asyncio.run(request(s['uid'],name))
+    data=call['result']
+    if name=='list_documents':
+        answer='Uploaded documents (up to 100):\n'+'\n'.join('- '+r['name'] for r in data['documents'])
+    else: answer=f"You have {data['count']} uploaded document(s)."
+    return {'direct':answer,'sources':[],'metrics':{'mode':'tool','tool':name,'mcp_ms':call['duration_ms'],'transport':'stdio'}}
 
 def prepare(s):
     context='\n'.join('Previous question: '+str(x['question'])+'\nPrevious answer: '+str(x['answer'])[:600 if s.get('provider')=='ollama' else 1200] for x in s['history'])
