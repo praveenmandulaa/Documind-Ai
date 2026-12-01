@@ -3,8 +3,21 @@ from urllib.parse import quote
 DEFAULTS={'ollama':os.getenv('OLLAMA_MODEL','qwen2.5:0.5b'),'gemini':os.getenv('GEMINI_MODEL','gemini-3.8-flash'),'openai':os.getenv('OPENAI_MODEL','gpt-4o-mini')}
 def stream(provider, model, prompt):
     headers={}; usage={}
-    if provider=='ollama':
-        url=os.environ['OLLAMA_URL']+'/api/generate'; body={'model':model,'prompt':prompt,'stream':True}
+    if provider == 'ollama':
+        url = os.environ['OLLAMA_URL'] + '/api/generate'
+
+        body = {
+            'model': model,
+            'prompt': prompt,
+            'stream': True,
+            'keep_alive': '30m',
+            'options': {
+                'num_predict': 256,
+                'num_ctx': 4096,
+                'temperature': 0.2,
+                'repeat_penalty': 1.15
+            }
+        }
     elif provider=='openai':
         url='https://api.openai.com/v1/chat/completions'; headers={'Authorization':'Bearer '+os.environ['OPENAI_API_KEY']}; body={'model':model,'messages':[{'role':'user','content':prompt}],'stream':True,'stream_options':{'include_usage':True}}
     elif provider=='gemini':
