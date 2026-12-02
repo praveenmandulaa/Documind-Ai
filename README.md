@@ -23,3 +23,9 @@ See [V4.3 upgrade](V4.3-UPGRADE.md) for scope, consent and testing.
 
 ## V4.3.1
 Bounded automatic visual routing, request-scoped consent, two-page MCP analysis and text/visual evidence fusion. See V4.3.1-UPGRADE.md.
+
+## V4.4
+See [V4.4 upgrade](V4.4-UPGRADE.md) for optional advanced retrieval, local reference metrics and isolated RAGAS/LangSmith evaluation.
+
+## V4.4.1
+See [upgrade instructions](V4.4.1-UPGRADE.md).

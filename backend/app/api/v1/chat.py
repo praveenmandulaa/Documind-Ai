@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+from app.ai.observability import report
 import json,time, httpx, logging, asyncio, threading, queue
 from app.ai.control import Control, use_control, ExecutionStopped
 from contextlib import closing
@@ -15,7 +17,10 @@ router=APIRouter()
 class Chat(Question):
     conversation_id:int|None=None
     mode:Literal["auto","rag","summary","comparison","tool","agent","multimodal"]="auto"
+    retrieval_strategy:Literal["standard","advanced"]="standard"
     visual_consent:bool=False
+    trace_consent:bool=False
+    cross_encoder:bool=False
     model_name:str|None=Field(default=None,max_length=150)
 def query(sql,**params):
     with engine().begin() as c:
@@ -47,10 +52,10 @@ def chat(q:Chat,uid:int=Depends(user)):
     control=Control(180) if q.mode in ("agent","multimodal") or (q.mode=="auto" and visual_intent(q.question)) else None
     def events(emit):
         def event(kind,value): return json.dumps({'type':kind,'data':value})+'\n'
-        started=time.monotonic(); answer=''; usage={}
+        started=time.monotonic(); wall_started=datetime.now(timezone.utc); answer=''; usage={}; status='error'
         try:
-            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen,emit=emit,visual_consent=q.visual_consent))
-            sources=state['sources']; metrics=state['metrics']; metrics['retrieval_ms']=int((time.monotonic()-started)*1000)
+            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen,emit=emit,visual_consent=q.visual_consent,retrieval_strategy=q.retrieval_strategy,cross_encoder=q.cross_encoder))
+            sources=state['sources']; metrics=state['metrics']; metrics.setdefault('retrieval_strategy',q.retrieval_strategy if metrics.get('mode')=='rag' else 'unknown'); metrics['retrieval_ms']=int((time.monotonic()-started)*1000)
             if control: control.remaining()
             generation_started=time.monotonic()
             emit({"phase":"generation","status":"running"})
@@ -68,13 +73,16 @@ def chat(q:Chat,uid:int=Depends(user)):
             duration=int((time.monotonic()-started)*1000)
             if control: control.remaining()
             with engine().begin() as c:
-                c.execute(text('INSERT INTO messages(owner,question,answer,sources,provider,conversation_id,model_name,duration_ms,usage,workflow) VALUES(:u,:q,:a,CAST(:s AS jsonb),:p,:c,:m,:d,CAST(:t AS jsonb),CAST(:w AS jsonb))'),dict(u=uid,q=q.question,a=answer,s=json.dumps(sources),p=q.provider,c=cid,m=chosen,d=duration,t=json.dumps(usage),w=json.dumps(metrics)))
+                message_id=c.execute(text('INSERT INTO messages(owner,question,answer,sources,provider,conversation_id,model_name,duration_ms,usage,workflow) VALUES(:u,:q,:a,CAST(:s AS jsonb),:p,:c,:m,:d,CAST(:t AS jsonb),CAST(:w AS jsonb)) RETURNING id'),dict(u=uid,q=q.question,a=answer,s=json.dumps(sources),p=q.provider,c=cid,m=chosen,d=duration,t=json.dumps(usage),w=json.dumps(metrics))).scalar_one()
                 c.execute(text("UPDATE conversations SET title=:t WHERE id=:c AND owner=:u AND title='New chat'"),dict(t=q.question[:80],c=cid,u=uid))
-            yield event('done',{'conversation_id':cid,'duration_ms':duration,'usage':usage,'workflow':metrics})
+            status='success'
+            yield event('done',{'id':message_id,'conversation_id':cid,'duration_ms':duration,'usage':usage,'workflow':metrics})
         except ExecutionStopped as e: yield event("error",str(e))
         except ProviderError as e: yield event('error',str(e))
         except httpx.HTTPStatusError as e: yield event('error','Provider HTTP '+str(e.response.status_code))
         except Exception: logging.getLogger(__name__).exception('Chat failed'); yield event('error','Request failed. Check provider configuration and backend logs.')
+        finally:
+            report(q.trace_consent,wall_started,q.provider,q.mode,q.retrieval_strategy,int((time.monotonic()-started)*1000),usage,status)
     async def live():
         if control is None:
             from starlette.concurrency import iterate_in_threadpool
@@ -116,6 +124,13 @@ def rename(cid:int,body:Rename,uid:int=Depends(user)):
     rows=query('UPDATE conversations SET title=:t WHERE id=:c AND owner=:u RETURNING id,title',t=body.title,c=cid,u=uid)
     if not rows: raise HTTPException(404,'Conversation not found')
     return rows[0]
+@router.delete('/api/conversations')
+def remove_all(uid:int=Depends(user)):
+    with engine().begin() as c:
+        messages=c.execute(text('DELETE FROM messages WHERE owner=:u'),dict(u=uid)).rowcount
+        conversations=c.execute(text('DELETE FROM conversations WHERE owner=:u'),dict(u=uid)).rowcount
+    return {'status':'deleted','messages':messages,'conversations':conversations}
+
 @router.delete('/api/conversations/{cid}')
 def remove(cid:int,uid:int=Depends(user)):
     with engine().begin() as c:

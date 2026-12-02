@@ -1,0 +1,1 @@
+[{"user_input":"What database does the sample application use?","response":"PostgreSQL.","retrieved_contexts":["The sample application stores records in PostgreSQL."],"reference":"PostgreSQL."}]

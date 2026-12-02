@@ -22,6 +22,8 @@ class State(TypedDict,total=False):
     provider:str
     model_name:str
     emit:object
+    cross_encoder:bool
+    retrieval_strategy:str
     visual_consent:bool
     agent_evidence:bool
     history:list
@@ -58,6 +60,9 @@ def retrieve(s):
     if s['mode']=='summary':
         rows=query('SELECT * FROM (SELECT k.id AS chunk_id,d.name,d.id AS document_id,k.page,k.content,row_number() OVER (PARTITION BY d.id ORDER BY k.id) AS rn'+BASE+') t ORDER BY rn,document_id LIMIT :lim',lim=8 if s.get('provider')=='ollama' else 16,**p)
         return {'sources':rows,'metrics':{'mode':'summary','retrieved':len(rows),'coverage':'bounded sample'}}
+    if s.get("retrieval_strategy")=="advanced" and s["mode"]=="rag":
+        from app.ai.retrieval.advanced import retrieve_advanced
+        return retrieve_advanced(s,query,model,BASE,FIELDS,4 if s.get("provider")=="ollama" else 6)
     v=json.dumps(model().encode(q,normalize_embeddings=True).tolist())
     vector=query(FIELDS+',1-(k.embedding <=> CAST(:v AS vector)) AS similarity'+BASE+'AND k.embedding IS NOT NULL ORDER BY k.embedding <=> CAST(:v AS vector) LIMIT 20',v=v,**p)
     vector=[r for r in vector if r['similarity']>=.25]
