@@ -17,3 +17,6 @@ Tests: `docker compose exec backend pytest -q`. Stop: `docker compose down` (pre
 Architecture: React -> nginx -> FastAPI -> PostgreSQL/pgvector; local SentenceTransformer generates 384-dimensional embeddings; cosine retrieval selects up to five chunks; Ollama or optional cloud LLM generates an answer. Sources are retrieved evidence, not verified model citations. Similarity threshold is heuristic. User ownership filters all document retrieval. Uploads are synchronous and store extracted chunks, not original files. History is per user; deleting documents does not erase prior history.
 
 Limitations: MVP, not production-ready. No Alembic, Celery, Redis, workspaces/RBAC, refresh tokens, OCR, XLSX, original preview, streaming, hybrid retrieval, reranking, verified citations, analytics, agents, CI/CD or full integration/security tests. Prompt injection mitigation is only a prompt instruction. No rate limiting or production TLS. Use synthetic documents only. Dependency resolution and Docker startup have not been verified in the build environment. Python 3.12 chosen for ML compatibility. First startup requires internet and several GB of disk space. Use Docker logs for troubleshooting.
+
+## V4.3 vision foundation
+See [V4.3 upgrade](V4.3-UPGRADE.md) for scope, consent and testing.

@@ -48,4 +48,10 @@ def compare_documents(question:str,first_id:int,second_id:int) -> dict:
 def get_document_statistics() -> dict:
     """Count owned documents and indexed chunks."""
     return query("SELECT count(DISTINCT d.id) AS documents,count(k.id) AS chunks FROM documents d LEFT JOIN chunks k ON k.document_id=d.id WHERE d.owner=:u",u=owner())[0]
+@mcp.tool()
+def analyze_visual_page(document_id:int,page:int,question:str) -> dict:
+    """Send an owned page to Gemini vision. Requires explicit cloud consent in the host."""
+    from app.services.vision import analyze_visual
+    if len(question)>4000: raise ValueError("Question too long")
+    return analyze_visual(owner(),document_id,page,question)
 if __name__=="__main__": mcp.run(transport="stdio")
