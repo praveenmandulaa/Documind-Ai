@@ -21,6 +21,7 @@ class State(TypedDict,total=False):
     mode:str
     provider:str
     model_name:str
+    emit:object
     agent_evidence:bool
     history:list
     sources:list

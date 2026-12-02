@@ -1,5 +1,6 @@
 import os, json, httpx, time, random
 from urllib.parse import quote
+from app.ai.control import remaining, current
 DEFAULTS={'ollama':os.getenv('OLLAMA_MODEL','qwen2.5:0.5b'),'gemini':os.getenv('GEMINI_MODEL','gemini-3.1-flash-lite'),'openai':os.getenv('OPENAI_MODEL','gpt-4o-mini')}
 class ProviderError(Exception):
     pass
@@ -11,17 +12,26 @@ def stream(provider, model, prompt):
     for attempt in range(4 if provider == 'gemini' else 1):
         emitted = False
         try:
+            remaining()
             for kind, value in _stream(provider, model, prompt):
+                remaining()
                 if kind == 'token': emitted = True
                 yield kind, value
             return
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
             if provider == 'gemini' and status in (500, 502, 503, 504) and not emitted and attempt < 3:
-                time.sleep(2 ** (attempt + 1) + random.uniform(0, .25))
+                delay = min(2 ** (attempt + 1) + random.uniform(0, .25), remaining())
+                control = current.get()
+                if control: control.cancelled.wait(delay)
+                else: time.sleep(delay)
+                remaining()
                 continue
             raise ProviderError(error_message(status)) from None
         except httpx.TimeoutException as exc:
+            if provider == "gemini" and not emitted and attempt < 1:
+                remaining()
+                continue
             raise ProviderError(f'Provider timed out: {type(exc).__name__}') from exc
 
 def _stream(provider, model, prompt):
@@ -33,14 +43,12 @@ def _stream(provider, model, prompt):
     elif provider=='gemini':
         url='https://generativelanguage.googleapis.com/v1beta/models/'+quote(model,safe='')+':streamGenerateContent?alt=sse'; headers={'x-goog-api-key':os.environ['GEMINI_API_KEY']}; body={'contents':[{'parts':[{'text':prompt}]}]}
     else: raise ValueError('Unknown provider')
-    with httpx.Client(timeout=httpx.Timeout(
-    connect=20.0,
-    read=120.0,
-    write=30.0,
-    pool=30.0
-)) as h, h.stream('POST',url,json=body,headers=headers) as response:
+    budget = remaining()
+    read = min(30.0 if current.get() else 120.0, budget)
+    with httpx.Client(timeout=httpx.Timeout(connect=min(20.0,budget), read=read, write=min(30.0,budget), pool=min(30.0,budget))) as h, h.stream('POST',url,json=body,headers=headers) as response:
         response.raise_for_status()
         for line in response.iter_lines():
+            remaining()
             if provider!='ollama':
                 if not line.startswith('data:'): continue
                 line=line[5:].strip()

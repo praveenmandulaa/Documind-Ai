@@ -12,9 +12,14 @@ def test_scope():
 def test_agent_calls(monkeypatch):
     decisions=iter([('count_documents',{}),('finish',{})])
     monkeypatch.setattr(agent,'decide',lambda *a:next(decisions))
-    async def request(uid,name,args):
+    from contextlib import asynccontextmanager
+    class Tools:
+        async def call(self,name,args):
+            return {'result':{'count':2}}
+    @asynccontextmanager
+    async def session(uid):
         assert uid==7
-        return {'result':{'count':2}}
-    monkeypatch.setattr(agent,'request',request)
+        yield Tools()
+    monkeypatch.setattr(agent,'open_tools',session)
     result=agent.run_agent({'uid':7,'provider':'gemini','question':'count'})
     assert result['agent_evidence'] and result['metrics']['agent_trace'][0]['status']=='ok'

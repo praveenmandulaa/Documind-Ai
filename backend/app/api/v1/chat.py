@@ -1,4 +1,5 @@
-import json,time, httpx, logging
+import json,time, httpx, logging, asyncio, threading, queue
+from app.ai.control import Control, use_control, ExecutionStopped
 from contextlib import closing
 from app.services.providers import ProviderError
 from typing import Literal
@@ -41,13 +42,16 @@ def chat(q:Chat,uid:int=Depends(user)):
     if cid is not None and not query('SELECT id FROM conversations WHERE id=:c AND owner=:u',c=cid,u=uid): raise HTTPException(404,'Conversation not found')
     if cid is None: cid=create(uid)['id']
     chosen=q.model_name or DEFAULTS[q.provider]
-    def events():
+    control=Control(180) if q.mode=="agent" else None
+    def events(emit):
         def event(kind,value): return json.dumps({'type':kind,'data':value})+'\n'
         started=time.monotonic(); answer=''; usage={}
         try:
-            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen))
+            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen,emit=emit))
             sources=state['sources']; metrics=state['metrics']; metrics['retrieval_ms']=int((time.monotonic()-started)*1000)
+            if control: control.remaining()
             generation_started=time.monotonic()
+            emit({"phase":"generation","status":"running"})
             yield event('sources',sources)
             yield event('workflow',metrics)
             if 'direct' in state:
@@ -60,14 +64,47 @@ def chat(q:Chat,uid:int=Depends(user)):
             else: answer='No sufficiently relevant evidence found.'; yield event('token',answer)
             metrics['generation_ms']=int((time.monotonic()-generation_started)*1000)
             duration=int((time.monotonic()-started)*1000)
+            if control: control.remaining()
             with engine().begin() as c:
                 c.execute(text('INSERT INTO messages(owner,question,answer,sources,provider,conversation_id,model_name,duration_ms,usage,workflow) VALUES(:u,:q,:a,CAST(:s AS jsonb),:p,:c,:m,:d,CAST(:t AS jsonb),CAST(:w AS jsonb))'),dict(u=uid,q=q.question,a=answer,s=json.dumps(sources),p=q.provider,c=cid,m=chosen,d=duration,t=json.dumps(usage),w=json.dumps(metrics)))
                 c.execute(text("UPDATE conversations SET title=:t WHERE id=:c AND owner=:u AND title='New chat'"),dict(t=q.question[:80],c=cid,u=uid))
             yield event('done',{'conversation_id':cid,'duration_ms':duration,'usage':usage,'workflow':metrics})
+        except ExecutionStopped as e: yield event("error",str(e))
         except ProviderError as e: yield event('error',str(e))
         except httpx.HTTPStatusError as e: yield event('error','Provider HTTP '+str(e.response.status_code))
         except Exception: logging.getLogger(__name__).exception('Chat failed'); yield event('error','Request failed. Check provider configuration and backend logs.')
-    return StreamingResponse(events(),media_type='application/x-ndjson',headers={'X-Accel-Buffering':'no','Cache-Control':'no-cache'})
+    async def live():
+        if control is None:
+            from starlette.concurrency import iterate_in_threadpool
+            async for item in iterate_in_threadpool(events(lambda _:None)):
+                yield item
+            return
+        output=queue.Queue(maxsize=64)
+        def put(item):
+            while not control.cancelled.is_set():
+                try: output.put(item,timeout=.2); return
+                except queue.Full: pass
+        def emit(data): put(json.dumps({'type':'progress','data':data})+'\n')
+        def worker():
+            try:
+                with use_control(control):
+                    for item in events(emit):
+                        if control.cancelled.is_set(): break
+                        put(item)
+            finally: put(None)
+        thread=threading.Thread(target=worker,daemon=True)
+        thread.start()
+        try:
+            while True:
+                try: control.remaining()
+                except ExecutionStopped as exc:
+                    yield json.dumps({'type':'error','data':str(exc)})+'\n'; break
+                try: item=await asyncio.to_thread(output.get,True,.25)
+                except queue.Empty: continue
+                if item is None: break
+                yield item
+        finally: control.cancelled.set()
+    return StreamingResponse(live(),media_type='application/x-ndjson',headers={'X-Accel-Buffering':'no','Cache-Control':'no-cache'})
 
 from pydantic import BaseModel
 class Rename(BaseModel):
