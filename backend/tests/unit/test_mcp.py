@@ -18,7 +18,7 @@ def test_owner_scope(monkeypatch):
 
 def test_real_stdio_discovery():
     result=asyncio.run(request(1))
-    assert len(result['tools'])==8
+    assert len(result['tools'])==9
 
 def test_unknown_tool():
     with pytest.raises(ValueError): asyncio.run(request(1,'not_a_tool'))
