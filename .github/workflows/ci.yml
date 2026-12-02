@@ -1,0 +1,31 @@
+name: Quality and security
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t documind-backend ./backend
+      - run: docker run --rm documind-backend pytest -q
+      - run: docker run --rm documind-backend pip check
+      - run: docker run --rm documind-backend sh -c 'pip install ruff bandit pip-audit && ruff check --select E9,F63,F7,F82 app/production.py app/main.py && bandit -r app/production.py app/main.py && pip-audit'
+      - uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: documind-backend
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --include=optional --include=dev
+        working-directory: frontend
+      - run: npm run build -- --config vite.docker.config.mts
+        working-directory: frontend
+      - run: npm audit --audit-level=high
+        working-directory: frontend

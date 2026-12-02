@@ -1,0 +1,13 @@
+services:
+  backend:
+    environment:
+      DOCUMIND_ENV: production
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+  frontend:
+    restart: unless-stopped
+    security_opt: [no-new-privileges:true]
+  db:
+    restart: unless-stopped
+  ollama:
+    restart: unless-stopped

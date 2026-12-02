@@ -29,3 +29,6 @@ See [V4.4 upgrade](V4.4-UPGRADE.md) for optional advanced retrieval, local refer
 
 ## V4.4.1
 See [upgrade instructions](V4.4.1-UPGRADE.md).
+
+## V4.5
+See [V4.5-UPGRADE.md](V4.5-UPGRADE.md) for production readiness controls, CI and limitations.

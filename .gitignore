@@ -98,3 +98,5 @@ Thumbs.db
 evaluation-results.json
 evaluation-dataset*.json
 evaluation-results*.json
+
+.venv-*/

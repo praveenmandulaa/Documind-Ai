@@ -1,4 +1,4 @@
-﻿"""DocuMind AI V4.4.1 evaluation runner reliability patch."""
+"""DocuMind AI V4.4.1 evaluation runner reliability patch."""
 
 import argparse
 import json
