@@ -10,6 +10,7 @@ router=APIRouter()
 class VisualQuestion(BaseModel):
     page:int=Field(default=1,ge=1,le=100)
     question:str=Field(min_length=1,max_length=4000)
+    visual_consent:bool=False
     kind:Literal['question','table','invoice']='question'
 @router.post('/api/documents/{did}/original')
 def attach(did:int,file:UploadFile=File(...),uid:int=Depends(user)):
@@ -28,6 +29,7 @@ def preview(did:int,page:int,uid:int=Depends(user)):
     except Exception: raise HTTPException(400,'Original or page unavailable')
 @router.post('/api/documents/{did}/vision')
 def vision(did:int,q:VisualQuestion,uid:int=Depends(user)):
+    if not q.visual_consent: raise HTTPException(400,'Explicit cloud vision consent required')
     try: return analyze_visual(uid,did,q.page,q.question,q.kind)
     except LookupError as e: raise HTTPException(404,str(e))
     except ValueError as e: raise HTTPException(400,str(e))

@@ -15,6 +15,6 @@ async def tools(uid:int=Depends(user)):
 async def invoke(body:Invocation,uid:int=Depends(user)):
     if body.name=="analyze_visual_page" and not body.visual_consent: raise HTTPException(400,"Explicit cloud vision consent required")
     if len(str(body.arguments))>10000: raise HTTPException(400,"Arguments too large")
-    try: return await request(uid,body.name,body.arguments)
+    try: return await request(uid,body.name,body.arguments,visual_consent=True) if body.name=="analyze_visual_page" else await request(uid,body.name,body.arguments)
     except ValueError as e: raise HTTPException(400,str(e))
     except Exception: raise HTTPException(502,"MCP invocation failed")

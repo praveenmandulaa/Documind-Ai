@@ -20,17 +20,17 @@ class Tools:
         return {'result': data, 'tool': name, 'duration_ms': int((time.monotonic()-start)*1000), 'transport':'stdio'}
 
 @asynccontextmanager
-async def open_tools(uid):
-    params = StdioServerParameters(command=sys.executable, args=['-m','app.mcp_tools.server'], env={**os.environ,'DOCUMIND_MCP_OWNER':str(uid)})
+async def open_tools(uid,visual_consent=False):
+    params = StdioServerParameters(command=sys.executable, args=['-m','app.mcp_tools.server'], env={**os.environ,'DOCUMIND_MCP_OWNER':str(uid),'DOCUMIND_VISUAL_CONSENT':'1' if visual_consent else '0'})
     async with stdio_client(params) as (read, write):
         async with ClientSession(read, write) as session:
             await session.initialize()
             yield Tools(session, (await session.list_tools()).tools)
 
-async def request(uid, name=None, arguments=None):
+async def request(uid, name=None, arguments=None, visual_consent=False):
     error = None
     async with asyncio.timeout(120):
-        async with open_tools(uid) as tools:
+        async with open_tools(uid,visual_consent=True) if visual_consent else open_tools(uid) as tools:
             try:
                 output = {'tools':[t.model_dump(mode='json') for t in tools.tools]} if name is None else await tools.call(name, arguments)
             except ValueError as exc:
