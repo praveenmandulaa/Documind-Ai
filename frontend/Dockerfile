@@ -2,9 +2,9 @@ FROM node:22-bookworm-slim AS build
 
 WORKDIR /app
 
-COPY package.json ./
+COPY package.json package-lock.json ./
 
-RUN npm install --include=optional --include=dev
+RUN npm ci --include=optional --include=dev
 
 COPY . .
 

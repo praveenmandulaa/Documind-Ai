@@ -14,6 +14,8 @@ services:
   backend:
     build: ./backend
     environment:
+      DOCUMIND_ENV: ${DOCUMIND_ENV:-development}
+      DB_PASSWORD: ${DB_PASSWORD:-localdev}
       DATABASE_URL: postgresql://documind:${DB_PASSWORD:-localdev}@db/documind
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
       OLLAMA_URL: http://ollama:11434
@@ -29,12 +31,19 @@ services:
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
     depends_on:
       db: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
     ports: ['127.0.0.1:8000:8000']
     volumes: [models:/root/.cache]
   frontend:
     build: ./frontend
     ports: ['127.0.0.1:3000:80']
-    depends_on: [backend]
+    depends_on:
+      backend: {condition: service_healthy}
   ollama:
     image: ollama/ollama
     environment:
