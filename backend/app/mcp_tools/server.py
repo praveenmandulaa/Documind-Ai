@@ -51,6 +51,7 @@ def get_document_statistics() -> dict:
 @mcp.tool()
 def analyze_visual_page(document_id:int,page:int,question:str) -> dict:
     """Send an owned page to Gemini vision. Requires explicit cloud consent in the host."""
+    if os.environ.get("DOCUMIND_VISUAL_CONSENT")!="1": raise ValueError("Cloud vision consent required")
     from app.services.vision import analyze_visual
     if len(question)>4000: raise ValueError("Question too long")
     return analyze_visual(owner(),document_id,page,question)

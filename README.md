@@ -20,3 +20,6 @@ Limitations: MVP, not production-ready. No Alembic, Celery, Redis, workspaces/RB
 
 ## V4.3 vision foundation
 See [V4.3 upgrade](V4.3-UPGRADE.md) for scope, consent and testing.
+
+## V4.3.1
+Bounded automatic visual routing, request-scoped consent, two-page MCP analysis and text/visual evidence fusion. See V4.3.1-UPGRADE.md.

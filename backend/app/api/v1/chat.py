@@ -14,7 +14,8 @@ from app.services.providers import stream, DEFAULTS
 router=APIRouter()
 class Chat(Question):
     conversation_id:int|None=None
-    mode:Literal["auto","rag","summary","comparison","tool","agent"]="auto"
+    mode:Literal["auto","rag","summary","comparison","tool","agent","multimodal"]="auto"
+    visual_consent:bool=False
     model_name:str|None=Field(default=None,max_length=150)
 def query(sql,**params):
     with engine().begin() as c:
@@ -42,12 +43,13 @@ def chat(q:Chat,uid:int=Depends(user)):
     if cid is not None and not query('SELECT id FROM conversations WHERE id=:c AND owner=:u',c=cid,u=uid): raise HTTPException(404,'Conversation not found')
     if cid is None: cid=create(uid)['id']
     chosen=q.model_name or DEFAULTS[q.provider]
-    control=Control(180) if q.mode=="agent" else None
+    from app.ai.multimodal import visual_intent
+    control=Control(180) if q.mode in ("agent","multimodal") or (q.mode=="auto" and visual_intent(q.question)) else None
     def events(emit):
         def event(kind,value): return json.dumps({'type':kind,'data':value})+'\n'
         started=time.monotonic(); answer=''; usage={}
         try:
-            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen,emit=emit))
+            state=workflow.invoke(dict(question=q.question,uid=uid,did=q.document_id,cid=cid,mode=q.mode,provider=q.provider,model_name=chosen,emit=emit,visual_consent=q.visual_consent))
             sources=state['sources']; metrics=state['metrics']; metrics['retrieval_ms']=int((time.monotonic()-started)*1000)
             if control: control.remaining()
             generation_started=time.monotonic()
