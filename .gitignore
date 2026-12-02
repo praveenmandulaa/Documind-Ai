@@ -92,3 +92,9 @@ Thumbs.db
 
 
 .gitignore copy
+
+# Local evaluation data
+.venv-eval/
+evaluation-results.json
+evaluation-dataset*.json
+evaluation-results*.json

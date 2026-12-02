@@ -20,6 +20,12 @@ services:
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      DOCUMIND_TRACE_ENABLED: ${DOCUMIND_TRACE_ENABLED:-false}
+      DOCUMIND_CROSS_ENCODER_ENABLED: ${DOCUMIND_CROSS_ENCODER_ENABLED:-false}
+      LANGSMITH_API_KEY: ${LANGSMITH_API_KEY:-}
+      LANGSMITH_PROJECT: ${LANGSMITH_PROJECT:-DocuMind-AI-V4.4.1}
+      LANGSMITH_ENDPOINT: ${LANGSMITH_ENDPOINT:-https://api.smith.langchain.com}
+      LANGSMITH_TRACING: "false"
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.1-flash-lite}
     depends_on:
       db: {condition: service_healthy}
